@@ -1,0 +1,232 @@
+___________________________________________________________________________________LAB 3_____________________________________________________________________________________________________________________________
+A neural network consists of interconnected nodes (neurons) organized in layers — input, hidden, and output.
+Forward propagation passes inputs through the network to produce an output.
+Backward propagation (backpropagation) is used to minimize the prediction error by adjusting the weights.
+
+The sigmoid function is used as an activation function to introduce non-linearity:
+​
+
+
+It maps input values between 0 and 1.
+
+During backpropagation, the network:
+
+Calculates error at the output layer
+
+Computes how much each weight contributed to the error
+
+Updates weights using the derivative of the sigmoid function to reduce error in the next iteration.
+
+Algorithm / Steps:
+
+Initialize input, output, weights, and learning rate
+
+Perform forward propagation
+
+Calculate output using sigmoid activation
+
+Compute error (target − predicted)
+
+Apply backpropagation:
+
+Find error at hidden and output layers
+
+Update weights using derivatives
+
+Repeat for given epochs until output stabilizes.
+
+Result:
+
+The neural network successfully updates weights using backward propagation and reduces prediction error with each epoch.
+
+Conclusion:
+
+Backward propagation is a key algorithm in training neural networks.
+It adjusts the weights by propagating the error backward through the network to improve prediction accuracy.
+
+
+_________________________________________________________CODE_______________________________________________________________________________________________________________________________________________________
+# Import libraries
+import numpy as np
+
+# Sigmoid activation function and its derivative
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
+
+def sigmoid_derivative(x):
+    return x * (1 - x)
+
+# Neural Network class
+class NeuralNetwork:
+    def __init__(self, input_size, hidden_size, output_size, learning_rate=1):
+        self.input_size = input_size
+        self.hidden_size = hidden_size
+        self.output_size = output_size
+        self.learning_rate = learning_rate
+
+        # Initialize weights
+        self.weights_input_hidden = np.array([[0.1, 0.8], [0.4, 0.6]])
+        self.weights_hidden_output = np.array([[0.3], [0.9]])
+
+    def forward(self, X):
+        # Forward propagation
+        self.hidden_input = np.dot(X, self.weights_input_hidden)
+        self.hidden_output = sigmoid(self.hidden_input)
+
+        self.final_input = np.dot(self.hidden_output, self.weights_hidden_output)
+        self.predicted_output = sigmoid(self.final_input)
+        return self.predicted_output
+
+    def backward(self, X, y, predicted_output):
+        # Calculate output layer error
+        output_error = y - predicted_output
+        output_delta = output_error * sigmoid_derivative(predicted_output)
+
+        # Calculate hidden layer error
+        hidden_error = output_delta.dot(self.weights_hidden_output.T)
+        hidden_delta = hidden_error * sigmoid_derivative(self.hidden_output)
+
+        # Update weights
+        self.weights_hidden_output += self.hidden_output.T.dot(output_delta) * self.learning_rate
+        self.weights_input_hidden += X.T.dot(hidden_delta) * self.learning_rate
+
+        # Display updated weights
+        print("Updated Input-Hidden Weights:\n", self.weights_input_hidden)
+        print("Updated Hidden-Output Weights:\n", self.weights_hidden_output)
+
+    def train(self, X, y, epochs):
+        for epoch in range(epochs):
+            predicted_output = self.forward(X)
+            print(f"Epoch {epoch+1} Predicted Output: {predicted_output}")
+            self.backward(X, y, predicted_output)
+
+# Example
+if __name__ == "__main__":
+    # Input and output
+    X = np.array([[0.35, 0.9]])   # Input features
+    y = np.array([[0.5]])         # Target output
+
+    # Define network structure
+    input_size = 2
+    hidden_size = 2
+    output_size = 1
+    learning_rate = 1
+    epochs = 5
+
+    # Create and train network
+    nn = NeuralNetwork(input_size, hidden_size, output_size, learning_rate)
+    nn.train(X, y, epochs)
+
+    # Test the trained network
+    print("\nFinal Prediction after Training:", nn.forward(X))
+
+________________________________________________________________________LAB 4___________________________________________________________________________________________________________________________________________
+
+LAB : 4
+
+Regression model predicts a continuous output (like house price) from given input data.
+It draws the best-fit line between input and output by adjusting weights to minimize prediction error.
+The model is trained using Ordinary Least Squares and evaluated using R² score.
+
+Regression is a supervised machine learning technique used to predict continuous values based on input data.
+It finds the relationship between independent variables (features) and a dependent variable (target).
+
+In Linear Regression, the model assumes a linear relationship between inputs and output:
+
+
+
+The model learns the best values of weights and intercept by minimizing the error between the actual and predicted values using the Ordinary Least Squares (OLS) method.
+
+After training, the model can predict new values, and its performance is evaluated using the R² score and residual (error) analysis.
+
+
+________________________________________________________________________________Code________________________________________________________________________________________________________________________________
+
+# SIMPLE LINEAR REGRESSION CODE
+
+# Importing required libraries
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+import statsmodels.api as sm
+
+# 1️⃣ Load the dataset
+housing = pd.read_csv('/content/sample_data/california_housing_train.csv')
+
+# Display basic details about data
+print("Dataset shape:", housing.shape)
+print("\nFirst few rows:")
+print(housing.head())
+print("\nDataset information:")
+housing.info()
+print("\nStatistical summary:")
+print(housing.describe())
+
+# 2️⃣ Split into training and testing data (80%-20%)
+train_set, test_set = train_test_split(housing, test_size=0.2, random_state=42)
+print(f"\nRows in training set: {len(train_set)}")
+print(f"Rows in testing set: {len(test_set)}")
+
+# 3️⃣ Visualize the dataset
+housing.hist(bins=50, figsize=(15, 10))
+plt.suptitle("Histogram of Housing Features")
+plt.show()
+
+housing.plot(kind="scatter", x="longitude", y="latitude", alpha=0.1,
+             s=housing["population"]/100, label="population",
+             c="median_house_value", cmap=plt.get_cmap("jet"), figsize=(10,7))
+plt.legend()
+plt.title("Geographical distribution of houses")
+plt.show()
+
+# 4️⃣ Check correlation between attributes
+corr_matrix = housing.corr()
+print("\nCorrelation with median_house_value:\n")
+print(corr_matrix["median_house_value"].sort_values(ascending=False))
+
+# 5️⃣ Handle missing data
+housing_na = housing.dropna(subset=["total_bedrooms"])
+print("\nShape after dropping missing values:", housing_na.shape)
+
+# 6️⃣ Split features (X) and target (y)
+X = housing_na.drop(['median_house_value'], axis='columns')
+y = housing_na['median_house_value']
+
+# 7️⃣ Split into training and testing sets
+X_train, X_test, y_train, y_test = train_test_split(X, y,
+                                                    test_size=0.2,
+                                                    random_state=1984)
+
+# 8️⃣ Create and train Linear Regression model
+OLS = LinearRegression()
+OLS.fit(X_train, y_train)
+
+# 9️⃣ Display model parameters
+print("\nThe Intercept (Bias):", OLS.intercept_)
+print("The Coefficients (Weights):", OLS.coef_)
+print("R-squared Value (Accuracy):", OLS.score(X_train, y_train))
+
+# 🔟 Predict using the trained model
+y_pred = OLS.predict(X_test)
+
+# Compare actual vs predicted values
+performance = pd.DataFrame({'Predictions': y_pred, 'Actual Values': y_test})
+performance['Error'] = performance['Actual Values'] - performance['Predictions']
+print("\nSample Predictions:\n")
+print(performance.head())
+
+# 11️⃣ Plot residual errors
+plt.figure(figsize=(10,5))
+plt.bar(range(50), performance['Error'][:50], color='black', width=0.3)
+plt.ylabel('Residuals (Errors)')
+plt.xlabel('Observation Index')
+plt.title('Residual Plot for First 50 Observations')
+plt.show()
+
+# 12️⃣ Using Statsmodels for detailed regression summary
+X_train_sm = sm.add_constant(X_train)   # Add intercept manually
+nicer_OLS = sm.OLS(y_train, X_train_sm).fit()
+print("\nDetailed OLS Summary:\n")
+print(nicer_OLS.summary())
